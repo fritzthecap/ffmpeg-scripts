@@ -73,6 +73,11 @@ titleText=${3:-title.txt}
 	echo "Found no title file $titleText in `pwd`" >&2
 	exit 6
 }
+titleLength=`stat -c %s \$titleText`
+[ "$titleLength" -gt 0 ] || {
+	echo "File $titleText is empty!" >&2
+	exit 6
+}
 
 # fetch video target properties from first video
 
@@ -129,18 +134,23 @@ keepTimeBase="-video_track_timescale $inverseTimeBase"
 
 outputVideoProperties $firstVideo
 
+# verticalTitleAlignment="y=(h-text_h)/2"	# middle
+verticalTitleAlignment="y=text_h"	# top
+# verticalTitleAlignment="y=h-text_h-text_h"	# bottom
+
 echo "Creating faded-in $titleVideo of $duration seconds with title from $titleText ... inverseTimeBase=$inverseTimeBase"
 ffmpeg -y -v error \
 	-loop 1 -i $firstImage -c:v libx264 -t $duration \
 	-filter_complex "\
 		[0]split[imagevideo][text];\
 		[imagevideo]fade=t=in:st=0:d=$videoFadeInDuration[fadedvideo];\
-		[text]drawtext=
+		[text]drawtext=\
 			textfile=$titleText:\
 				fontcolor=$fontcolor:fontsize=h/10:borderw=7:bordercolor=$bordercolor:\
 				line_spacing=60:\
 				box=1:boxcolor=$boxbordercolor:boxborderw=$boxborderwidth:\
-				x=(w-text_w)/2:y=(h-text_h)/2,\
+				x=(w-text_w)/2:\
+				$verticalTitleAlignment,\
 			format=$pixelFormat,\
 			fade=t=in:st=$startTitleFadeIn:d=$titleFadeDuration:alpha=1,\
 			fade=t=out:st=$startTitleFadeOut:d=$titleFadeDuration:alpha=1[titletext];\
